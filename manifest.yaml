@@ -1,0 +1,36 @@
+version: 0.1.0
+type: plugin
+author: xiaolvtongxue-zt
+name: deepseek_pricing
+label:
+  en_US: DeepSeek Pricing
+  zh_Hans: DeepSeek 自动计价增强版
+description:
+  en_US: DeepSeek cache and peak pricing. No currency conversion. Dify may label RMB totals as USD.
+  zh_Hans: 按缓存和峰谷时段自动计算 DeepSeek 费用。保留原币，不换汇。Dify 监测页可能将人民币标为 USD。
+icon: icon.svg
+created_at: "2026-12-17T00:00:00Z"
+repo: https://github.com/xiaolvtongxue-zt/dify-deepseek-pricing
+contact: "2240560729@qq.com"
+privacy: PRIVACY.md
+tags:
+  - utilities
+network:
+  domains:
+    - api.deepseek.com
+    - api-docs.deepseek.com
+resource:
+  memory: 268435456
+  permission: {}
+plugins:
+  models:
+    - provider/deepseek_pricing.yaml
+meta:
+  version: 0.0.1
+  arch:
+    - amd64
+    - arm64
+  runner:
+    language: python
+    version: "3.12"
+    entrypoint: main
