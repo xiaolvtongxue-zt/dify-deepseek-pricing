@@ -1,0 +1,10 @@
+DeepSeek Pricing 0.1.0
+
+Independent derivative of langgenius/deepseek 0.0.29, Dify official plugins
+https://github.com/langgenius/dify-official-plugins/tree/650e82be5e09/models/deepseek
+Copyright the original LangGenius and Dify plugin contributors. Apache License 2.0.
+
+Modified by xiaolvtongxue-zt, 2026-12-17. Changes include provider identity,
+configuration, price table updates, native usage reporting, model descriptions,
+tests, documentation and icon. DeepSeek and Dify are trademarks of their
+respective owners. This community plugin has no official affiliation.
