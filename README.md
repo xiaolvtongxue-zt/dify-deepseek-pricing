@@ -1,12 +1,10 @@
 # DeepSeek Pricing
 
-[简体中文使用说明](readme/README_zh_Hans.md) · [Source code](https://github.com/xiaolvtongxue-zt/dify-deepseek-pricing) · [Report an issue](https://github.com/xiaolvtongxue-zt/dify-deepseek-pricing/issues) · [Contact](mailto:2240560729@qq.com)
+[Simplified Chinese](readme/README_zh_Hans.md) · [Source code](https://github.com/xiaolvtongxue-zt/dify-deepseek-pricing) · [Report an issue](https://github.com/xiaolvtongxue-zt/dify-deepseek-pricing/issues) · [Contact](mailto:2240560729@qq.com)
 
 Independent Dify model provider based on [langgenius/deepseek 0.0.29](https://marketplace.dify.ai/plugin/langgenius/deepseek). It reports input, output and total costs through native Dify LLM usage. It can coexist with the original provider.
 
 > **No currency conversion.** Select the public RMB (default) or USD price list for your account. Valid endpoint amounts retain their original currency. Some Dify versions [always label monitoring totals as USD](https://github.com/langgenius/dify/blob/1.15.0/api/controllers/console/app/statistic.py#L310-L374). For instance, RMB 0.001232 may appear as $0.001232. Mixed-currency sums cannot be reconciled directly. Check the node's `usage.currency` and `usage.total_price`. DeepSeek billing records take precedence over these estimates.
-
-> **币种提示**　保留原币，不换汇。默认使用人民币价表。部分 Dify 监测页会将人民币金额标为美元，数值未换算。混合币种汇总不宜直接对账。实际扣费以 DeepSeek 账单为准。
 
 ## Setup
 
