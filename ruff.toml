@@ -1,0 +1,9 @@
+target-version = "py312"
+line-length = 104
+
+[lint.per-file-ignores]
+# The upstream tests add the plugin root to sys.path before loading its modules.
+"tests/test_llm_call.py" = ["E402"]
+"tests/test_live.py" = ["E402"]
+"tests/test_metadata.py" = ["E402"]
+"tests/test_web_tools.py" = ["E402"]
