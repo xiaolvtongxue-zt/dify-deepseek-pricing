@@ -55,6 +55,20 @@ def _amount(value) -> Decimal | None:
     return None
 
 
+def matching_usage_field(key, first, second) -> bool:
+    """Compare duplicate terminal fields without conflating False with zero."""
+    if key in ("currency", "cost_currency"):
+        if first in ("CNY", "RMB") and second in ("CNY", "RMB"):
+            return True
+    elif key in ("total_price", "cost", "prompt_price", "input_cost", "completion_price", "output_cost"):
+        amount = _amount(first)
+        if amount is not None:
+            return amount == _amount(second)
+    elif key == "prompt_tokens_details":
+        first, second = first["cached_tokens"], second["cached_tokens"]
+    return type(first) is type(second) and first == second
+
+
 def _direct(usage: LLMUsage, raw: dict, event: dict) -> LLMUsage | None:
     # Only recognize explicit amount / currency pairs. Never infer a unit from the UI.
     pairs = []
@@ -176,9 +190,14 @@ def _quote(usage, model, credentials, raw, created, event):
     )
 
 
-def settle(usage: LLMUsage, model: str, credentials: dict, raw, created: int | None) -> LLMUsage:
+def settle(
+    usage: LLMUsage, model: str, credentials: dict, raw, created: int | None,
+    *, conflicting_usage: bool = False,
+) -> LLMUsage:
     event = {"model": model}
     try:
+        if conflicting_usage and credentials.get("price_mode") != "disabled":
+            raise Unpriced("conflicting_usage")
         priced = _quote(usage, model, credentials, raw, created, event)
         event.update(status="priced", total_price=str(priced.total_price), currency=priced.currency)
         logger.info("deepseek_pricing %s", json.dumps(event))

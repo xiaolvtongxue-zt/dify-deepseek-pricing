@@ -6,6 +6,12 @@ Independent Dify model provider based on [langgenius/deepseek 0.0.29](https://ma
 
 > **No currency conversion.** Select the public RMB (default) or USD price list for your account. Valid endpoint amounts retain their original currency. Some Dify versions [always label monitoring totals as USD](https://github.com/langgenius/dify/blob/1.15.0/api/controllers/console/app/statistic.py#L310-L374). For instance, RMB 0.001232 may appear as $0.001232. Mixed-currency sums cannot be reconciled directly. Check the node's `usage.currency` and `usage.total_price`. DeepSeek billing records take precedence over these estimates.
 
+## Upgrading from 0.1.0
+
+The provider ID, four model IDs, seven credential fields, prices and refresh policy are unchanged. The plugin retains terminal usage and cache details across empty or metadata-only trailers. It combines complementary fields and settles once. Conflicting final counts or prices leave the answer available without a quote. Look for `conflicting_usage` in plugin logs.
+
+Text streams can end with a finish reason, a complete standalone usage packet, or [DONE] after a choice. Streaming tools require an explicit successful finish and complete arguments. Truncated streams raise an error before tools or final charges are returned. Text already displayed may remain visible. The endpoint may still bill for interrupted requests.
+
 ## Setup
 
 1. Install a trusted package in Dify. Self-hosted instances may require a [trusted third-party signature](https://docs.dify.ai/en/develop-plugin/publishing/standards/third-party-signature-verification).

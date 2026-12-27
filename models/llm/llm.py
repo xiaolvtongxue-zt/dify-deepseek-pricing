@@ -1,5 +1,4 @@
 """DeepSeek 0.0.29 with per-response usage capture and native Dify pricing."""
-import json
 import re
 from collections.abc import Generator
 from html import escape, unescape
@@ -16,7 +15,9 @@ from dify_plugin.entities.model.message import (
     ToolPromptMessage,
     UserPromptMessage,
 )
+from dify_plugin.errors.model import InvokeError
 from models.llm._metadata import apply_dify_headers_if_enabled, apply_user_id_if_enabled
+from models.llm._stream import StreamResponse, check_tools, require_success
 from models.pricing import prepare, sdk_counts, settle
 from requests import Response
 
@@ -29,54 +30,6 @@ class _SDKResponse:
 
     def json(self):
         return self.body
-
-
-class _StreamResponse:
-    """Observe DeepSeek extensions while leaving SSE handling to the SDK."""
-
-    def __init__(self, response: Response):
-        self.response = response
-        self.metadata: dict = {}
-        self.created: int | None = None
-        self.final_usage: dict = {}
-
-    def iter_lines(self, **kwargs):
-        reasoning = ""
-        for line in self.response.iter_lines(**kwargs):
-            try:
-                chunk = json.loads(line.strip().removeprefix("data:").lstrip())
-            except (ValueError, TypeError):
-                yield line
-                continue
-            if not isinstance(chunk, dict):
-                yield line
-                continue
-            if self.created is None:
-                self.created = chunk.get("created")
-            # DeepSeek attaches cumulative usage to the final choice. Some
-            # compatible gateways send it separately with an empty choices list.
-            choices = chunk.get("choices")
-            if choices == [] or any(c.get("finish_reason") is not None for c in choices or []):
-                self.final_usage = chunk.get("usage") or {}
-            for choice in chunk.get("choices") or []:
-                delta = choice.get("delta", {})
-                reasoning += delta.get("reasoning_content") or ""
-                event = choice.get("server_tool_event") or {}
-                if event.get("type") == "step_reasoning_done":
-                    reasoning = ""
-                for field in ("server_tool_calls", "annotations", "title", "refusal"):
-                    if field in delta:
-                        self.metadata[field] = delta[field]
-                if (
-                    choice.get("finish_reason") is not None
-                    and "server_tool_calls" in self.metadata
-                ):
-                    # Earlier reasoning belongs to the steps in server_tool_calls.
-                    self.metadata["reasoning_content"] = reasoning
-            usage = chunk.get("usage")
-            if isinstance(usage, dict) and "server_tool_use" in usage:
-                self.metadata["server_tool_use"] = usage["server_tool_use"]
-            yield line
 
 
 class DeepseekLargeLanguageModel(OAICompatLargeLanguageModel):
@@ -286,12 +239,20 @@ class DeepseekLargeLanguageModel(OAICompatLargeLanguageModel):
         prompt_messages: list[PromptMessage],
     ) -> LLMResult:
         body = response.json()
+        if not (
+            isinstance(body, dict) and isinstance(body.get("choices"), list)
+            and body["choices"] and isinstance(body["choices"][0], dict)
+        ):
+            raise InvokeError("DeepSeek response has no choices.")
+        require_success(body)
+        require_success(body["choices"][0])
         result = super()._handle_generate_response(
             model,
             credentials,
             _SDKResponse(body),
             prompt_messages,
         )
+        check_tools(result.message, body["choices"][0].get("finish_reason"), stream=False)
         response_message = body["choices"][0].get("message", {})
         metadata = {
             field: response_message[field]
@@ -339,20 +300,40 @@ class DeepseekLargeLanguageModel(OAICompatLargeLanguageModel):
         response: Response,
         prompt_messages: list[PromptMessage],
     ) -> Generator:
-        observed = _StreamResponse(response)
-        for chunk in super()._handle_generate_stream_response(
-            model, credentials, observed, prompt_messages
-        ):
-            if chunk.delta.usage is not None:
-                chunk.delta.usage = settle(
-                    chunk.delta.usage, model, credentials, observed.final_usage, observed.created
-                )
-            if chunk.delta.finish_reason is not None and observed.metadata:
-                chunk.delta.message.opaque_body = {
-                    **(chunk.delta.message.opaque_body or {}),
-                    **observed.metadata,
+        observed = StreamResponse(response)
+        pending = []
+        final = None
+        try:
+            for chunk in super()._handle_generate_stream_response(
+                model, credentials, observed, prompt_messages
+            ):
+                if chunk.delta.usage is not None:
+                    if final is not None or not observed.confirmed:
+                        raise InvokeError("Unexpected DeepSeek usage event.")
+                    final = chunk
+                elif chunk.delta.message.tool_calls or pending:
+                    pending.append(chunk)
+                else:
+                    yield chunk
+            if final is None:
+                raise InvokeError("DeepSeek stream has no final usage.")
+            for chunk in pending:
+                check_tools(chunk.delta.message, observed.reason, stream=True)
+            final.delta.finish_reason = observed.reason
+            if observed.metadata:
+                final.delta.message.opaque_body = {
+                    **(final.delta.message.opaque_body or {}), **observed.metadata
                 }
-            yield chunk
+            final.delta.usage = settle(
+                final.delta.usage, model, credentials, observed.final_usage, observed.created,
+                conflicting_usage=observed.conflict,
+            )
+            yield from pending
+            yield final
+        finally:
+            close = getattr(response, "close", None)
+            if callable(close):
+                close()
 
     def _wrap_thinking_by_reasoning_content(
         self,

@@ -5,9 +5,9 @@ Use Python 3.12, Dify Plugin CLI 0.6.17 and a clean build directory outside the 
 ```sh
 python -m pip install -r requirements.txt pytest
 python -B -c 'import dify_plugin, pytest; raise SystemExit(pytest.main(["-q", "-m", "not live", "tests"]))'
-dify plugin package . -o ../deepseek_pricing-0.1.0.difypkg
-python -B tools/check_package.py ../deepseek_pricing-0.1.0.difypkg
-python -B -m zipfile -e ../deepseek_pricing-0.1.0.difypkg ../unpacked
+dify plugin package . -o ../deepseek_pricing-0.1.1.difypkg
+python -B tools/check_package.py ../deepseek_pricing-0.1.1.difypkg
+python -B -m zipfile -e ../deepseek_pricing-0.1.1.difypkg ../unpacked
 python -B tools/smoke.py ../unpacked
 python -B tools/check_prices.py ../unpacked
 ```
@@ -17,6 +17,8 @@ The default offline suite injects synthetic model responses. The 34 opt-in live 
 For a signed package, use Dify CLI signature verification against the trusted community public key and pass --signed to the archive checker. Do not run a package of uncertain origin.
 
 ## Upstream baseline
+
+StreamResponse in models/llm/_stream.py observes SSE frames, validates termination and merges terminal billing fields. Test split and inline terminal counts, metadata-only trailers, conflicts, tool fragments and early cancellation. Keep final pricing separate from partial or rolling usage.
 
 - [Dify Marketplace DeepSeek](https://marketplace.dify.ai/plugin/langgenius/deepseek) at [0.0.29](https://github.com/langgenius/dify-official-plugins/tree/650e82be5e09/models/deepseek)
 - Identifier `langgenius/deepseek:0.0.29@8aff4576395a45520e0637a2c46226c742e188a56ff3b85045357fbe551277d0`

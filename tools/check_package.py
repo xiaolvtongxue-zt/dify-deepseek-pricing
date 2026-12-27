@@ -27,6 +27,7 @@ ALLOWED = {
     "models/rates.py",
     "models/llm/__init__.py",
     "models/llm/_metadata.py",
+    "models/llm/_stream.py",
     "models/llm/_position.yaml",
     "models/llm/llm.py",
     "models/llm/deepseek-flash.yaml",
